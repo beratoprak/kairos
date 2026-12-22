@@ -7,6 +7,8 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.media.AudioManager
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import androidx.test.core.app.ApplicationProvider
 import app.kairos.KairosApp
 import app.kairos.data.settings.DailyBrief
@@ -23,6 +25,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowTextToSpeech
+import java.util.Locale
 
 /** Günlük sesli özet, gerçek Android bileşenleriyle uçtan uca. */
 @RunWith(RobolectricTestRunner::class)
@@ -91,6 +95,18 @@ class BriefFlowTest {
         val started = shadowOf(app).nextStartedService
         assertEquals(DailyBriefService::class.java.name, started.component?.className)
         assertEquals("Günaydın. Bugün 3 hatırlatmanız var.".substringAfter(". "), started.getStringExtra("text")!!.substringAfter(". "))
+    }
+
+    @Test fun voiceSelectionKeepsTaskTextOnTheDevice() {
+        val turkish = Locale.forLanguageTag("tr-TR")
+        ShadowTextToSpeech.addVoice(Voice("offline-tr", turkish, Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()))
+        ShadowTextToSpeech.addVoice(Voice("online-tr", turkish, Voice.QUALITY_VERY_HIGH, Voice.LATENCY_NORMAL, true, emptySet()))
+        val engine = TextToSpeech(app) {}
+        try {
+            assertEquals("offline-tr", VoiceCatalog.pick(engine, preferredName = "online-tr")?.name)
+        } finally {
+            engine.shutdown()
+        }
     }
 
     @Test fun silentModeSkipDoesNothing() {

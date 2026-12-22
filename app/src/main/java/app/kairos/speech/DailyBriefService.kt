@@ -18,38 +18,67 @@ import app.kairos.data.settings.AudioChannel
 import app.kairos.notification.Notifications
 
 class DailyBriefService : Service() {
+    private data class Utterance(
+        val text: String,
+        val channel: AudioChannel,
+        val rate: Float,
+        val voice: String?,
+        val reminderTitle: Boolean,
+    )
+
+    private val queue = ArrayDeque<Utterance>()
     private var speaker: BriefSpeaker? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val text = intent?.getStringExtra(EXTRA_TEXT)
-        runCatching {
-            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
+        } else 0
+        val started = runCatching {
             ServiceCompat.startForeground(this, Notifications.ID_BRIEF_SPEAKING, Notifications.briefSpeaking(this), type)
-        }.onFailure { Log.w(TAG, "Ön plana geçilemedi; ses kısılabilir", it) }
-
-        if (text.isNullOrBlank() || speaker != null) {
-            if (speaker == null) stop()
+        }.onFailure { Log.w(TAG, "Ses servisi ön plana geçemedi", it) }.isSuccess
+        if (!started || text.isNullOrBlank()) {
+            if (speaker == null) {
+                if (started) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
             return START_NOT_STICKY
         }
-        val channel = runCatching { AudioChannel.valueOf(intent.getStringExtra(EXTRA_CHANNEL).orEmpty()) }.getOrDefault(AudioChannel.NOTIFICATION)
-        val rate = intent.getFloatExtra(EXTRA_RATE, 1.0f)
-        val voice = intent.getStringExtra(EXTRA_VOICE)
 
-        speaker = BriefSpeaker(this).also { s ->
-            s.speak(text, channel, rate, voice) { result ->
-                // Türkçe ses yoksa ya da motor çalışmadıysa: söylenemeyen cümle bildirim olarak kalır.
-                if (result != SpeakResult.DONE) Notifications.showBrief(this, text, missingVoice = result == SpeakResult.NO_TURKISH_VOICE)
-                stop()
-            }
-        }
+        val channel = runCatching { AudioChannel.valueOf(intent.getStringExtra(EXTRA_CHANNEL).orEmpty()) }
+            .getOrDefault(AudioChannel.NOTIFICATION)
+        queue.addLast(Utterance(
+            text, channel, intent.getFloatExtra(EXTRA_RATE, 1.0f),
+            intent.getStringExtra(EXTRA_VOICE), intent.getBooleanExtra(EXTRA_REMINDER_TITLE, false),
+        ))
+        if (speaker == null) speakNext()
         return START_NOT_STICKY
     }
 
-    private fun stop() {
-        runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
-        stopSelf()
+    private fun speakNext() {
+        val next = queue.removeFirstOrNull()
+        if (next == null) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+        speaker = BriefSpeaker(this).also {
+            it.speak(next.text, next.channel, next.rate, next.voice) { result ->
+                if (result != SpeakResult.DONE && !next.reminderTitle) {
+                    Notifications.showBrief(this, next.text, missingVoice = result == SpeakResult.NO_TURKISH_VOICE)
+                }
+                speaker = null
+                speakNext()
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        queue.clear()
+        speaker?.close()
+        super.onDestroy()
     }
 
     companion object {
@@ -58,14 +87,16 @@ class DailyBriefService : Service() {
         private const val EXTRA_CHANNEL = "channel"
         private const val EXTRA_RATE = "rate"
         private const val EXTRA_VOICE = "voice"
+        private const val EXTRA_REMINDER_TITLE = "reminder_title"
 
         /** @return başlatılamadıysa false (çağıran bildirime geri döner). */
-        fun start(context: Context, text: String, channel: AudioChannel, rate: Float, voiceName: String? = null): Boolean {
+        fun start(context: Context, text: String, channel: AudioChannel, rate: Float, voiceName: String? = null, reminderTitle: Boolean = false): Boolean {
             val intent = Intent(context, DailyBriefService::class.java)
                 .putExtra(EXTRA_TEXT, text)
                 .putExtra(EXTRA_CHANNEL, channel.name)
                 .putExtra(EXTRA_RATE, rate)
                 .putExtra(EXTRA_VOICE, voiceName)
+                .putExtra(EXTRA_REMINDER_TITLE, reminderTitle)
             return runCatching { ContextCompat.startForegroundService(context, intent) }
                 .onFailure { Log.w(TAG, "Özet servisi başlatılamadı", it) }
                 .isSuccess

@@ -39,9 +39,9 @@ fun TodayScreen(
     LazyColumn(modifier.fillMaxSize(), contentPadding = contentPadding) {
         item("header") {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Label(ui.dateLabel)
                 Text("Bugün", style = MaterialTheme.typography.headlineLarge, color = c.ink, modifier = Modifier.semantics { heading() })
-                Text(ui.summary, style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
+                val subtitle = if (ui.isEmpty) ui.dateLabel else "${ui.dateLabel} · ${ui.summary}"
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
             }
         }
         if (banner != null) item("banner") { Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) { banner() } }
@@ -50,7 +50,6 @@ fun TodayScreen(
             item("empty") {
                 EmptyNote(
                     title = "Bugün için hatırlatma yok.",
-                    hint = "Yeni bir hatırlatma için aşağıdaki düğmeyi kullanın.",
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
@@ -67,7 +66,9 @@ fun TodayScreen(
         }
 
         if (ui.today.isNotEmpty()) {
-            item("today-label") { Label("Bugün", modifier = Modifier.padding(start = 20.dp, bottom = 8.dp)) }
+            if (ui.overdue.isNotEmpty()) {
+                item("today-label") { Label("Bugünün planı", modifier = Modifier.padding(start = 20.dp, bottom = 8.dp)) }
+            }
             items(ui.today, key = { "t${it.id}" }) { row ->
                 if (row.isDone) {
                     TimelineRow(row, onCheck = null, modifier = Modifier.padding(horizontal = 20.dp))
@@ -77,7 +78,7 @@ fun TodayScreen(
                     }
                 }
             }
-            item("today-end") { Hairline(Modifier.padding(start = 90.dp, end = 20.dp)) }
+            item("today-end") { Hairline(Modifier.padding(horizontal = 20.dp)) }
         }
         item("bottom") { Spacer(Modifier.height(24.dp)) }
     }

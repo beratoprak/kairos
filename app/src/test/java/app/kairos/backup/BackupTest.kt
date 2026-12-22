@@ -10,6 +10,8 @@ import app.kairos.data.RecurrenceUnit
 import app.kairos.ui.theme.ThemeFamily
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -43,6 +45,23 @@ class BackupTest {
             """{"format":"kairos-backup","version":1,"exportedAt":0,"reminders":[{"title":"x","dueEpochDay":1,"dueMinute":5000,"createdAt":0,"updatedAt":0}]}""",
             "geçersiz",
         )
+    }
+
+    @Test fun oversizedFilesAreRejected() {
+        val file = ByteArray(BackupCodec.MAX_BACKUP_BYTES + 1).inputStream()
+        assertThrows(BackupFormatException::class.java) { BackupCodec.decode(file) }
+    }
+
+    @Test fun voicePermissionIsLocalToThisInstallation() = runBlocking {
+        val manager = BackupManager(app, graph)
+        val file = File(app.cacheDir, manager.suggestedName())
+        graph.settings.update { it.copy(notifications = it.notifications.copy(speakReminderTitles = true)) }
+        manager.export(Uri.fromFile(file))
+        graph.settings.update { it.copy(notifications = it.notifications.copy(speakReminderTitles = false)) }
+
+        manager.restore(manager.read(Uri.fromFile(file)))
+
+        assertFalse(graph.settings.current().notifications.speakReminderTitles)
     }
 
     @Test fun fullRoundTripRestoresRemindersSettingsAndAlarms() = runBlocking {

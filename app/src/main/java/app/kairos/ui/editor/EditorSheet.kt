@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -126,117 +127,127 @@ fun EditorContent(
     val focus = remember { FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .imePadding()
-            .padding(start = 20.dp, end = 20.dp, bottom = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        // --- Saat (en üstte) ---
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Label("Saat")
-                if (draft.fromLastUsed) Text("Son seçtiğiniz saat", style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+    Column(Modifier.fillMaxWidth().imePadding()) {
+        Column(
+            Modifier.weight(1f, fill = false)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Text(
+                if (draft.isNew) "Yeni hatırlatma" else "Hatırlatmayı düzenle",
+                style = MaterialTheme.typography.headlineSmall,
+                color = c.ink,
+                modifier = Modifier.semantics { heading() },
+            )
+            // --- Saat (en üstte) ---
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Label("Saat")
+                    if (draft.fromLastUsed) Text("Son seçtiğiniz saat", style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    // Büyük saat ekrana sığmazsa (dar ekran, büyük yazı boyutu) taşmak yerine küçülür.
+                    BasicText(
+                        TimeText.time(draft.minute, use24),
+                        style = TimeStyles.Display.copy(color = c.ink),
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 36.sp, maxFontSize = TimeStyles.Display.fontSize),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button, onClickLabel = "Saati yazarak seç") { picker = Picker.TIME },
+                    )
+                    Text(EditorLogic.longDate(draft.date), style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
+                }
+                TimeRuler(draft.minute, { onChange(EditorLogic.withMinute(draft, it)) }, use24)
+                val parts = settings.newReminder.dayParts
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    maxItemsInEachRow = 3,
+                ) {
+                    listOf("Sabah" to parts.morning, "Öğle" to parts.noon, "Akşam" to parts.evening).forEach { (name, m) ->
+                        Chip("$name ${TimeText.time(m, use24)}", selected = draft.minute == m, modifier = Modifier.weight(1f)) {
+                            onChange(EditorLogic.withMinute(draft, m))
+                        }
+                    }
+                }
+                if (EditorLogic.isInPast(draft, now)) {
+                    Text("Bu zaman geçti. Kaydederseniz gecikmiş olarak görünür.", style = MaterialTheme.typography.bodySmall, color = c.overdue)
+                }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                // Büyük saat ekrana sığmazsa (dar ekran, büyük yazı boyutu) taşmak yerine küçülür.
-                BasicText(
-                    TimeText.time(draft.minute, use24),
-                    style = TimeStyles.Display.copy(color = c.ink),
-                    maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 36.sp, maxFontSize = TimeStyles.Display.fontSize),
+
+            // --- Gün ---
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Label("Gün")
+                val chips = EditorLogic.dayChips(today)
+                // Sığmayan düğme alt satıra geçer; yatay taşma olmaz.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    chips.forEach { chip ->
+                        Chip(chip.label, selected = draft.date == chip.date) { onChange(EditorLogic.withDate(draft, chip.date, now, settings)) }
+                    }
+                    val other = chips.none { it.date == draft.date }
+                    Chip(if (other) TimeText.day(draft.date, today) else "Tarih", selected = other, icon = true) { picker = Picker.DATE }
+                }
+            }
+
+            // --- Metin (ortada, büyük alan) ---
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Label("Ne hatırlatılsın?")
+                var focused by remember { mutableStateOf(false) }
+                val shape = RoundedCornerShape(12.dp)
+                BasicTextField(
+                    value = draft.title,
+                    onValueChange = { onChange(draft.copy(title = it)) },
+                    textStyle = MaterialTheme.typography.titleLarge.copy(color = c.ink),
+                    cursorBrush = SolidColor(c.accent),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (draft.canSave) onSave() }),
+                    // Çok satırlı: uzun metin alt satıra geçer ve alan büyür; kesilmez.
+                    singleLine = false,
+                    minLines = 3,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button, onClickLabel = "Saati yazarak seç") { picker = Picker.TIME },
+                        .focusRequester(focus)
+                        .onFocusChanged { focused = it.isFocused }
+                        .semantics { contentDescription = "Hatırlatma metni" },
+                    decorationBox = { inner ->
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 120.dp)
+                                .clip(shape)
+                                .background(c.ground)
+                                .border(if (focused) 1.5.dp else 1.dp, if (focused) c.ink else c.line, shape)
+                                .padding(16.dp),
+                        ) {
+                            if (draft.title.isEmpty()) Text("Örneğin: Sözleşmeyi hukuka ilet", style = MaterialTheme.typography.titleLarge, color = c.inkFaint)
+                            inner()
+                        }
+                    },
                 )
-                Text(EditorLogic.longDate(draft.date), style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
             }
-            TimeRuler(draft.minute, { onChange(EditorLogic.withMinute(draft, it)) }, use24)
-            val parts = settings.newReminder.dayParts
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                maxItemsInEachRow = 3,
-            ) {
-                listOf("Sabah" to parts.morning, "Öğle" to parts.noon, "Akşam" to parts.evening).forEach { (name, m) ->
-                    Chip("$name ${TimeText.time(m, use24)}", selected = draft.minute == m, modifier = Modifier.weight(1f)) {
-                        onChange(EditorLogic.withMinute(draft, m))
-                    }
-                }
-            }
-            if (EditorLogic.isInPast(draft, now)) {
-                Text("Bu zaman geçti. Kaydederseniz gecikmiş olarak görünür.", style = MaterialTheme.typography.bodySmall, color = c.overdue)
+
+            // --- Seçenekler (hepsi varsayılan kapalı) ---
+            Column {
+                Hairline()
+                OptionRow("Tekrar", EditorLogic.repeatLabel(draft)) { picker = Picker.REPEAT }
+                Hairline()
+                OptionRow("Önceden hatırlat", EditorLogic.leadLabel(draft.leadMinutes)) { picker = Picker.LEAD }
+                Hairline()
+                OptionRow("Önem", if (draft.important) "Önemli" else "Normal") { onChange(draft.copy(important = !draft.important)) }
+                Hairline()
             }
         }
 
-        // --- Gün ---
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Label("Gün")
-            val chips = EditorLogic.dayChips(today)
-            // Sığmayan düğme alt satıra geçer; yatay taşma olmaz.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                chips.forEach { chip ->
-                    Chip(chip.label, selected = draft.date == chip.date) { onChange(EditorLogic.withDate(draft, chip.date, now, settings)) }
-                }
-                val other = chips.none { it.date == draft.date }
-                Chip(if (other) TimeText.day(draft.date, today) else "Tarih", selected = other, icon = true) { picker = Picker.DATE }
-            }
-        }
-
-        // --- Metin (ortada, büyük alan) ---
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Label("Ne hatırlatılsın?")
-            var focused by remember { mutableStateOf(false) }
-            val shape = RoundedCornerShape(12.dp)
-            BasicTextField(
-                value = draft.title,
-                onValueChange = { onChange(draft.copy(title = it)) },
-                textStyle = MaterialTheme.typography.titleLarge.copy(color = c.ink),
-                cursorBrush = SolidColor(c.accent),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (draft.canSave) onSave() }),
-                // Çok satırlı: uzun metin alt satıra geçer ve alan büyür; kesilmez.
-                singleLine = false,
-                minLines = 3,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focus)
-                    .onFocusChanged { focused = it.isFocused }
-                    .semantics { contentDescription = "Hatırlatma metni" },
-                decorationBox = { inner ->
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 120.dp)
-                            .clip(shape)
-                            .background(c.ground)
-                            .border(if (focused) 1.5.dp else 1.dp, if (focused) c.ink else c.line, shape)
-                            .padding(16.dp),
-                    ) {
-                        if (draft.title.isEmpty()) Text("Örneğin: Sözleşmeyi hukuka ilet", style = MaterialTheme.typography.titleLarge, color = c.inkFaint)
-                        inner()
-                    }
-                },
-            )
-        }
-
-        // --- Seçenekler (hepsi varsayılan kapalı) ---
-        Column {
-            Hairline()
-            OptionRow("Tekrar", EditorLogic.repeatLabel(draft)) { picker = Picker.REPEAT }
-            Hairline()
-            OptionRow("Önceden hatırlat", EditorLogic.leadLabel(draft.leadMinutes)) { picker = Picker.LEAD }
-            Hairline()
-            OptionRow("Önem", if (draft.important) "Önemli" else "Normal") { onChange(draft.copy(important = !draft.important)) }
-            Hairline()
-        }
-
-        // --- Düğmeler ---
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (draft.isNew) {
                 SecondaryButton("Vazgeç", onCancel)
             } else {

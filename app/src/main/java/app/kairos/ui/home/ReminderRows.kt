@@ -30,11 +30,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.kairos.data.settings.SwipeAction
 import app.kairos.ui.components.CheckCircle
@@ -43,10 +44,7 @@ import app.kairos.ui.components.KairosIcons
 import app.kairos.ui.theme.Kairos
 import app.kairos.ui.theme.TimeStyles
 
-/**
- * Bugün ve Yakında listelerindeki satır: solda saat sütunu, sağda üstte ince çizgi.
- * Sıradaki hatırlatmanın çizgisi pirinç renginde ve 2 dp'dir.
- */
+/** Bugün ve Yakında listelerinde tamamlama, başlık ve saat aynı satırda. */
 @Composable
 fun TimelineRow(row: RowUi, onCheck: (() -> Unit)?, modifier: Modifier = Modifier, onOpen: (() -> Unit)? = null) {
     val c = Kairos.colors
@@ -57,61 +55,40 @@ fun TimelineRow(row: RowUi, onCheck: (() -> Unit)?, modifier: Modifier = Modifie
             .background(c.ground)
             .then(if (onOpen != null) Modifier.clickable(onClickLabel = "Düzenle", onClick = onOpen) else Modifier),
     ) {
-        // Başlığa en az ~180 dp kalmıyorsa (dar ekran, büyük yazı) saat başlığın üstüne alınır;
-        // kelimeler ortadan bölünmez.
-        if (maxWidth - timeWidth - 58.dp < 180.dp) {
-            StackedRow(row, onCheck)
-        } else {
-            SideBySideRow(row, onCheck, timeWidth)
-        }
-    }
-}
-
-@Composable
-private fun StackedRow(row: RowUi, onCheck: (() -> Unit)?) {
-    val c = Kairos.colors
-    Column {
-        Hairline(color = if (row.isNext) c.accent else c.line, thickness = if (row.isNext) 2.dp else 1.dp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CheckCircle(checked = row.isDone, onClick = onCheck, label = if (row.isDone) "Tamamlandı" else "Tamamlandı olarak işaretle")
-            Text(
-                row.time,
-                style = TimeStyles.Row,
-                color = if (row.isDone) c.inkFaint else c.ink,
-                textDecoration = if (row.isDone) TextDecoration.LineThrough else null,
-            )
-        }
-        RowText(row, Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 12.dp))
-    }
-}
-
-@Composable
-private fun SideBySideRow(row: RowUi, onCheck: (() -> Unit)?, timeWidth: Dp) {
-    val c = Kairos.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(
-            row.time,
-            style = TimeStyles.Row,
-            maxLines = 1,
-            softWrap = false,
-            color = if (row.isDone) c.inkFaint else c.ink,
-            textDecoration = if (row.isDone) TextDecoration.LineThrough else null,
-            textAlign = TextAlign.End,
-            modifier = Modifier.width(timeWidth).padding(top = 14.dp),
-        )
-        Column(Modifier.weight(1f)) {
-            Hairline(color = if (row.isNext) c.accent else c.line, thickness = if (row.isNext) 2.dp else 1.dp)
+        val stackTime = maxWidth - timeWidth - 60.dp < 176.dp
+        Column {
+            Hairline(color = if (row.isNext) c.accent else c.line)
             Row(
-                Modifier.padding(top = 2.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.Top,
+                Modifier.padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(Modifier.padding(start = 0.dp).width(44.dp)) {
-                    CheckCircle(checked = row.isDone, onClick = onCheck, label = if (row.isDone) "Tamamlandı" else "Tamamlandı olarak işaretle")
+                CheckCircle(
+                    checked = row.isDone, onClick = onCheck,
+                    label = if (row.isDone) "Tamamlandı" else "Tamamlandı olarak işaretle",
+                )
+                Column(
+                    Modifier.weight(1f).padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    RowText(row)
+                    if (stackTime) ReminderTime(row)
                 }
-                RowText(row, Modifier.weight(1f).padding(top = 10.dp, bottom = 10.dp, start = 2.dp))
+                if (!stackTime) ReminderTime(row)
             }
         }
     }
+}
+
+@Composable
+private fun ReminderTime(row: RowUi) {
+    val c = Kairos.colors
+    Text(
+        row.time,
+        style = TimeStyles.Row,
+        color = if (row.isDone) c.inkFaint else c.ink,
+        textDecoration = if (row.isDone) TextDecoration.LineThrough else null,
+    )
 }
 
 @Composable
@@ -217,8 +194,24 @@ fun SwipeRow(
             }
         },
     ) {
-        // Satırın zemini tüm genişliği kaplar; kaydırma arka planı kenarlardan sızmaz.
-        Box(Modifier.fillMaxWidth().background(Kairos.colors.ground)) { content() }
+        Box(
+            Modifier.fillMaxWidth().background(Kairos.colors.ground).semantics {
+                customActions = listOf(swipeRight, swipeLeft).distinct()
+                    .filter { it != SwipeAction.NONE }
+                    .map { action ->
+                        val label = when (action) {
+                            SwipeAction.COMPLETE -> "Tamamla"
+                            SwipeAction.SNOOZE -> "Ertele"
+                            SwipeAction.DELETE -> "Sil"
+                            SwipeAction.NONE -> ""
+                        }
+                        CustomAccessibilityAction(label) {
+                            onAction(action)
+                            true
+                        }
+                    }
+            },
+        ) { content() }
     }
 }
 

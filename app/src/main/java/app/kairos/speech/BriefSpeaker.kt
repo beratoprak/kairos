@@ -54,8 +54,10 @@ class BriefSpeaker(context: Context) {
             if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
                 return@TextToSpeech finish(SpeakResult.NO_TURKISH_VOICE)
             }
-            // Robotik varsayılan yerine: seçilen ses ya da en kaliteli Türkçe ses.
-            VoiceCatalog.pick(engine, voiceName)?.let { runCatching { engine.voice = it } }
+            val voice = VoiceCatalog.pick(engine, voiceName) ?: return@TextToSpeech finish(SpeakResult.NO_TURKISH_VOICE)
+            if (engine.setVoice(voice) != TextToSpeech.SUCCESS) {
+                return@TextToSpeech finish(SpeakResult.ENGINE_ERROR)
+            }
             engine.setPitch(1.0f)
             val attrs = attributes(channel)
             engine.setAudioAttributes(attrs)
@@ -73,6 +75,11 @@ class BriefSpeaker(context: Context) {
                 finish(SpeakResult.ENGINE_ERROR)
             }
         }, VoiceCatalog.preferredEngine(context))
+    }
+
+    fun close() {
+        finished = true
+        release()
     }
 
     private fun release() {

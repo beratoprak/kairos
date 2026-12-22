@@ -25,12 +25,12 @@ object VoiceCatalog {
     /** Google motoru kuruluysa onu, değilse telefonun varsayılanını (null) kullan. */
     fun preferredEngine(context: Context): String? = GOOGLE_ENGINE.takeIf { isGoogleEngineInstalled(context) }
 
-    /** Kurulu (indirilmiş) Türkçe sesler, en kaliteliden başlayarak; aynı kalitede cihazdaki ses önce. */
+    /** Kurulu ve ağ bağlantısı gerektirmeyen Türkçe sesler, en kaliteliden başlayarak. */
     fun turkishVoices(engine: TextToSpeech): List<Voice> =
         runCatching { engine.voices.orEmpty() }.getOrDefault(emptySet())
-            .filter { it.locale.language == "tr" }
+            .filter { it.locale.language == "tr" && !it.isNetworkConnectionRequired }
             .filterNot { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED in it.features.orEmpty() }
-            .sortedWith(compareByDescending<Voice> { it.quality }.thenBy { it.isNetworkConnectionRequired }.thenBy { it.name })
+            .sortedWith(compareByDescending<Voice> { it.quality }.thenBy { it.name })
 
     /** Kullanıcının seçtiği ses varsa o, yoksa en kaliteli Türkçe ses. */
     fun pick(engine: TextToSpeech, preferredName: String?): Voice? {
@@ -49,10 +49,7 @@ object VoiceCatalog {
                         VoiceOption(
                             name = v.name,
                             label = "Ses ${i + 1}",
-                            detail = buildList {
-                                add(qualityText(v.quality))
-                                if (v.isNetworkConnectionRequired) add("internet gerekir")
-                            }.joinToString(" · "),
+                            detail = qualityText(v.quality),
                         )
                     }
                 } else emptyList()

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -39,24 +40,27 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     /** Yedek için: kayıtlı tüm ayarlar, anahtar adı → değer. */
     suspend fun exportRaw(): Map<String, Any> = store.data.first().asMap().mapKeys { it.key.name }
 
-    /**
-     * Yedekten geri yükleme: ayarların tamamı yedektekiyle değişir. Tanınmayan değerler yok sayılır.
-     * Kullanıcı zaten uygulamanın içinde olduğundan ilk açılış ekranı tekrar gösterilmez.
-     */
-    suspend fun importRaw(values: Map<String, Any?>) {
-        store.edit { p ->
-            p.clear()
-            values.forEach { (name, v) ->
-                when (v) {
-                    is Boolean -> p[booleanPreferencesKey(name)] = v
-                    is Int -> p[intPreferencesKey(name)] = v
-                    is Float -> p[floatPreferencesKey(name)] = v
-                    is String -> p[stringPreferencesKey(name)] = v
-                    is Set<*> -> p[stringSetPreferencesKey(name)] = v.map { it.toString() }.toSet()
-                }
+    /** Doğrulamayı veritabanı değişmeden önce yapar. */
+    internal fun prepareImport(values: Map<String, Any?>): AppSettings {
+        val p = mutablePreferencesOf()
+        values.forEach { (name, value) ->
+            when (value) {
+                is Boolean -> p[booleanPreferencesKey(name)] = value
+                is Int -> p[intPreferencesKey(name)] = value
+                is Float -> p[floatPreferencesKey(name)] = value
+                is String -> p[stringPreferencesKey(name)] = value
+                is Set<*> -> p[stringSetPreferencesKey(name)] = value.map { it.toString() }.toSet()
             }
-            val s = read(p)
-            write(p, s.copy(onboarding = s.onboarding.copy(completed = true, briefQuestionAsked = true)))
+        }
+        val s = read(p)
+        return s.copy(onboarding = s.onboarding.copy(completed = true, briefQuestionAsked = true))
+    }
+
+    internal suspend fun importPrepared(settings: AppSettings) {
+        store.edit { p ->
+            val speakTitles = read(p).notifications.speakReminderTitles
+            p.clear()
+            write(p, settings.copy(notifications = settings.notifications.copy(speakReminderTitles = speakTitles)))
         }
     }
 
@@ -94,6 +98,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val PART_NIGHT = intPreferencesKey("part_night")
         val NEW_LEAD = intPreferencesKey("new_lead_minutes")
 
+        val SPEAK_TITLES = booleanPreferencesKey("speak_reminder_titles")
         val SNOOZE_MINUTES = intPreferencesKey("snooze_minutes")
         val PERSISTENT_DEFAULT = booleanPreferencesKey("persistent_default")
         val PERSISTENT_INTERVAL = intPreferencesKey("persistent_interval")
@@ -160,6 +165,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
                     defaultLeadMinutes = p[K.NEW_LEAD],
                 ),
                 notifications = Notifications(
+                    speakReminderTitles = p[K.SPEAK_TITLES] ?: d.notifications.speakReminderTitles,
                     snoozeMinutes = p[K.SNOOZE_MINUTES] ?: d.notifications.snoozeMinutes,
                     persistentByDefault = p[K.PERSISTENT_DEFAULT] ?: d.notifications.persistentByDefault,
                     persistentIntervalMinutes = p[K.PERSISTENT_INTERVAL] ?: d.notifications.persistentIntervalMinutes,
@@ -209,6 +215,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             p[K.PART_NIGHT] = s.newReminder.dayParts.night
             s.newReminder.defaultLeadMinutes?.let { p[K.NEW_LEAD] = it } ?: p.remove(K.NEW_LEAD)
 
+            p[K.SPEAK_TITLES] = s.notifications.speakReminderTitles
             p[K.SNOOZE_MINUTES] = s.notifications.snoozeMinutes
             p[K.PERSISTENT_DEFAULT] = s.notifications.persistentByDefault
             p[K.PERSISTENT_INTERVAL] = s.notifications.persistentIntervalMinutes

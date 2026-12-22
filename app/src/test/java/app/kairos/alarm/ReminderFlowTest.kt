@@ -2,10 +2,12 @@ package app.kairos.alarm
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
 import android.os.Looper
+import android.media.AudioManager
 import androidx.test.core.app.ApplicationProvider
 import app.kairos.KairosApp
 import app.kairos.data.settings.AppSettings
@@ -15,6 +17,7 @@ import app.kairos.data.Reminder
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -69,6 +72,8 @@ class ReminderFlowTest {
         waitUntil("bildirim") { notifications.allNotifications.isNotEmpty() }
         val n = notifications.allNotifications.single()
         assertEquals("Sözleşmeyi gönder", shadowOf(n).contentTitle)
+        assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+        assertNull(shadowOf(app).peekNextStartedService())
         assertEquals(listOf("Tamamlandı", "10 dk ertele", "1 saat"), n.actions.map { it.title.toString() })
         waitUntil("bildirildi işareti") { runBlocking { graph.repository.get(r.id)?.lastNotifiedAt } != null }
 
@@ -77,6 +82,28 @@ class ReminderFlowTest {
         waitUntil("tamamlandı") { runBlocking { graph.repository.get(r.id)?.isCompleted } == true }
         waitUntil("bildirim kalktı") { notifications.allNotifications.isEmpty() }
         assertTrue("alarm iptal edilmeli", alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test fun enabledReadingStartsTheLocalVoiceServiceForDueReminder() {
+        runBlocking { graph.settings.update { it.copy(notifications = it.notifications.copy(speakReminderTitles = true)) } }
+        addInOneHour()
+        app.sendBroadcast(Intent(shadowOf(alarms.scheduledAlarms.single().operation).savedIntent))
+
+        waitUntil("sesli hatırlatma servisi") { shadowOf(app).peekNextStartedService() != null }
+        val started = shadowOf(app).nextStartedService
+        assertEquals("Sözleşmeyi gönder", started.getStringExtra("text"))
+        assertTrue(started.getBooleanExtra("reminder_title", false))
+    }
+
+    @Test fun silentPhoneReceivesReminderWithoutReadingItsTitle() {
+        runBlocking { graph.settings.update { it.copy(notifications = it.notifications.copy(speakReminderTitles = true)) } }
+        app.getSystemService(AudioManager::class.java).ringerMode = AudioManager.RINGER_MODE_SILENT
+        val r = addInOneHour()
+        app.sendBroadcast(Intent(shadowOf(alarms.scheduledAlarms.single().operation).savedIntent))
+
+        waitUntil("bildirim tamamlandı") { runBlocking { graph.repository.get(r.id)?.lastNotifiedAt } != null }
+        assertTrue(notifications.allNotifications.isNotEmpty())
+        assertNull(shadowOf(app).peekNextStartedService())
     }
 
     @Test fun snoozeActionReschedules() {

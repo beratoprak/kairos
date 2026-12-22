@@ -9,6 +9,9 @@ import android.os.PowerManager
 import android.util.Log
 import app.kairos.KairosApp
 import app.kairos.notification.Notifications
+import app.kairos.speech.BriefReceiver
+import app.kairos.speech.DailyBriefService
+import app.kairos.data.settings.AudioChannel
 import java.time.LocalDateTime
 import kotlinx.coroutines.launch
 
@@ -46,15 +49,29 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 if (!AlarmPlanner.isStillWanted(reminder, kind, at, graph.clock.zone)) return@launch
 
                 val now = LocalDateTime.now(graph.clock)
+                val settings = graph.settings.current()
+                val minute = now.hour * 60 + now.minute
+                val notificationSettings = settings.notifications
+                val quiet = notificationSettings.quietHoursEnabled &&
+                    Notifications.inWindow(minute, notificationSettings.quietStartMinute, notificationSettings.quietEndMinute)
                 Notifications.showReminder(
                     context = context,
                     reminder = reminder,
                     style = if (kind == AlarmKind.LEAD) Notifications.Style.LEAD else Notifications.Style.DUE,
-                    settings = graph.settings.current(),
+                    settings = settings,
                     today = now.toLocalDate(),
-                    nowMinute = now.hour * 60 + now.minute,
+                    nowMinute = minute,
                 )
-                if (kind == AlarmKind.DUE) graph.repository.markNotified(id)
+                if (kind == AlarmKind.DUE) {
+                    graph.repository.markNotified(id)
+                    if (notificationSettings.speakReminderTitles && !quiet &&
+                        Notifications.canPost(context) && !BriefReceiver.isPhoneSilent(context)) {
+                        DailyBriefService.start(
+                            context, reminder.title, AudioChannel.NOTIFICATION,
+                            settings.brief.speechRate, settings.brief.voiceName, reminderTitle = true,
+                        )
+                    }
+                }
             } catch (e: Exception) {
                 Log.e("ReminderAlarm", "Hatırlatma $id gösterilemedi", e)
             } finally {

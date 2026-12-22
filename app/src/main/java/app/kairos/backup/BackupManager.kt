@@ -3,6 +3,7 @@ package app.kairos.backup
 import android.content.Context
 import android.net.Uri
 import app.kairos.AppGraph
+import app.kairos.backup.BackupCodec.MAX_BACKUP_BYTES
 import app.kairos.backup.BackupCodec.toReminder
 import java.time.LocalDate
 
@@ -16,22 +17,28 @@ class BackupManager(private val context: Context, private val graph: AppGraph) {
     suspend fun export(uri: Uri): Int {
         val reminders = graph.repository.all()
         val text = BackupCodec.encode(reminders, graph.settings.exportRaw(), graph.clock.millis())
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_BACKUP_BYTES) throw BackupFormatException("Yedek 16 MB sınırını aşıyor.")
         val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("Dosya açılamadı")
-        out.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
+        out.use { it.write(bytes) }
         return reminders.size
     }
 
     /** Okur ve doğrular, ama henüz hiçbir şeyi değiştirmez (onaydan önce). */
     fun read(uri: Uri): BackupFile {
         val input = context.contentResolver.openInputStream(uri) ?: throw BackupFormatException("Dosya açılamadı.")
-        val text = input.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        return BackupCodec.decode(text)
+        return input.use { BackupCodec.decode(it) }
     }
 
     /** Onaydan sonra: mevcut hatırlatmalar ve ayarlar yedektekilerle değişir. */
     suspend fun restore(file: BackupFile) {
+        val settings = try {
+            graph.settings.prepareImport(file.settings.mapValues { (_, v) -> BackupCodec.settingValue(v) })
+        } catch (_: ClassCastException) {
+            throw BackupFormatException("Yedekte geçersiz bir ayar değeri var.")
+        }
         graph.repository.replaceAll(file.reminders.map { it.toReminder() })
-        graph.settings.importRaw(file.settings.mapValues { (_, v) -> BackupCodec.settingValue(v) })
+        graph.settings.importPrepared(settings)
         graph.briefScheduler.schedule(graph.settings.current().brief)
     }
 }

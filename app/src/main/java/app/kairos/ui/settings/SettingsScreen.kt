@@ -122,6 +122,28 @@ fun SettingsScreen(
         }
         if (reliabilityOnTop) item("reliability-top") { reliabilitySection() }
 
+        item("task-speech") {
+            Section("Sesli hatırlatmalar") {
+                SwitchRow(
+                    "Görev başlığını sesli oku",
+                    "Saati gelen görevin başlığı çevrenizdekiler tarafından duyulabilir. Sessiz saatlerde okunmaz.",
+                    settings.notifications.speakReminderTitles,
+                ) { on -> onUpdate { it.copy(notifications = it.notifications.copy(speakReminderTitles = on)) } }
+                if (settings.notifications.speakReminderTitles) {
+                    Divider()
+                    ValueRow("Türkçe ses", voices?.firstOrNull { it.name == settings.brief.voiceName }?.label ?: "Cihazdaki en kaliteli ses") {
+                        edit = Edit.Voice
+                    }
+                    Divider()
+                    ValueRow("Türkçe ses indir", "Konuşma motoru", onClick = onInstallVoice)
+                    if (onPreviewBrief != null) {
+                        Divider()
+                        ValueRow("Örnek görevi dinle", "Türkçe ses", onClick = { onPreviewBrief("Toplantı notlarını gönder.") })
+                    }
+                }
+            }
+        }
+
         // --- Günlük sesli özet ---
         item("brief") {
             val b = settings.brief
@@ -358,6 +380,7 @@ fun SettingsScreen(
         // --- Hakkında ---
         item("about") {
             Section("Hakkında") {
+                ValueRow("Yayıncı", "Eskiz Studio", onClick = null)
                 Divider()
                 ValueRow("Lisans", "Açık kaynak · GPL-3.0", onClick = null)
             }

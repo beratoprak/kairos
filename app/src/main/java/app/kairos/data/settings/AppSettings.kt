@@ -94,6 +94,7 @@ data class Notifications(
      * telefon sessiz/titreşimdeyken yine sessiz kalır. Proje sahibinin isteğiyle varsayılan LOUD.
      */
     val volume: ReminderVolume = ReminderVolume.LOUD,
+    val speakReminderTitles: Boolean = false,
 )
 
 enum class ReminderVolume { NORMAL, LOUD }

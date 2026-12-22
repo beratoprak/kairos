@@ -96,10 +96,10 @@ fun Hairline(modifier: Modifier = Modifier, color: Color = Kairos.colors.line, t
 
 /** Boş liste: ne yapılacağını söyleyen kısa yönlendirme. */
 @Composable
-fun EmptyNote(title: String, hint: String, modifier: Modifier = Modifier) {
+fun EmptyNote(title: String, hint: String? = null, modifier: Modifier = Modifier) {
     val c = Kairos.colors
     androidx.compose.foundation.layout.Column(modifier.padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = c.ink)
-        Text(hint, style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
+        if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
     }
 }

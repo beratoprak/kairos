@@ -135,6 +135,7 @@ object Notifications {
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(reminder.title)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(if (style == Style.MISSED) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
@@ -198,7 +199,7 @@ object Notifications {
     /** Özet okunurken ön plan servisinin göstergesi. */
     fun briefSpeaking(context: Context) = NotificationCompat.Builder(context, CHANNEL_BRIEF_SPEAKING)
         .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle("Günlük özet okunuyor")
+        .setContentTitle("Hatırlatma sesi")
         .setPriority(NotificationCompat.PRIORITY_MIN)
         .setSilent(true)
         .setOngoing(true)

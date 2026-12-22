@@ -1,6 +1,9 @@
 package app.kairos.backup
 
 import app.kairos.data.Reminder
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.time.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -10,7 +13,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Yedek dosyasının biçimi. İnsan tarafından okunabilir JSON; sürüm alanı ileride biçim değişirse
@@ -50,6 +52,21 @@ data class BackupReminder(
 class BackupFormatException(message: String) : Exception(message)
 
 object BackupCodec {
+    internal const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
+    private val validDays = LocalDate.of(1, 1, 1).toEpochDay()..LocalDate.of(9999, 12, 31).toEpochDay()
+
+    internal fun decode(input: InputStream): BackupFile {
+        val content = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count > MAX_BACKUP_BYTES - content.size()) throw BackupFormatException("Yedek 16 MB sınırını aşıyor.")
+            content.write(buffer, 0, count)
+        }
+        return decode(content.toString(Charsets.UTF_8.name()))
+    }
+
     private val json = Json {
         prettyPrint = true
         encodeDefaults = true
@@ -76,7 +93,7 @@ object BackupCodec {
         if (file.format != BackupFile.FORMAT) throw BackupFormatException("Bu dosya bir Kairos yedeği değil.")
         if (file.version > BackupFile.VERSION) throw BackupFormatException("Bu yedek uygulamanın daha yeni bir sürümüyle alınmış. Önce uygulamayı güncelleyin.")
         file.reminders.forEach {
-            if (it.dueMinute !in 0 until Reminder.MINUTES_PER_DAY || it.title.isBlank()) {
+            if (it.dueEpochDay !in validDays || it.dueMinute !in 0 until Reminder.MINUTES_PER_DAY || it.title.isBlank()) {
                 throw BackupFormatException("Yedekte geçersiz bir hatırlatma var.")
             }
         }
@@ -105,7 +122,7 @@ object BackupCodec {
 
     /** Ayar değerini geri çevirir: true/false, tam sayı, ondalık, metin ya da metin kümesi. */
     fun settingValue(e: JsonElement): Any? = when (e) {
-        is JsonArray -> e.map { it.jsonPrimitive.content }.toSet()
+        is JsonArray -> e.mapNotNull { (it as? JsonPrimitive)?.content }.toSet()
         is JsonPrimitive -> when {
             e.isString -> e.content
             e.booleanOrNull != null -> e.booleanOrNull

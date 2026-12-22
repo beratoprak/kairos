@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
     private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@registerForActivityResult
         lifecycleScope.launch {
-            val message = runCatching { backup.export(uri) }
+            val message = runCatching { withContext(Dispatchers.IO) { backup.export(uri) } }
                 .fold({ "Yedek kaydedildi · $it hatırlatma" }, { "Yedek kaydedilemedi." })
             Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
         }
@@ -231,10 +231,11 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     settingsContent = { padding ->
-                        // Ses listesi sadece Ayarlar açıldığında ve özet açıksa yüklenir (motoru boşuna başlatmamak için).
                         var voices by remember { mutableStateOf<List<VoiceOption>?>(null) }
-                        LaunchedEffect(current.brief.enabled) {
-                            if (current.brief.enabled && voices == null) voices = VoiceCatalog.load(this@MainActivity)
+                        LaunchedEffect(current.brief.enabled, current.notifications.speakReminderTitles) {
+                            if (current.brief.enabled || current.notifications.speakReminderTitles) {
+                                voices = VoiceCatalog.load(this@MainActivity)
+                            }
                         }
                         SettingsScreen(
                             settings = current,

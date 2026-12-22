@@ -31,8 +31,7 @@ object UpdateInstaller {
     /** APK'yı uygulamanın önbelleğine indirir. [onProgress] 0..100. Arka planda çağrılır. */
     fun download(context: Context, update: AvailableUpdate, onProgress: (Int) -> Unit): File {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val file = File(dir, "kairos-${update.versionName}.apk")
+        val file = File(dir, "kairos.apk")
         val conn = URL(update.apkUrl).openConnection() as HttpURLConnection
         conn.instanceFollowRedirects = true
         conn.connectTimeout = 15_000
@@ -54,6 +53,9 @@ object UpdateInstaller {
                     }
                 }
             }
+        } catch (e: Exception) {
+            file.delete()
+            throw e
         } finally {
             conn.disconnect()
         }

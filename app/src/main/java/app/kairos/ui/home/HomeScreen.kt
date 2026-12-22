@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -110,7 +111,12 @@ fun HomeScreen(
         bottomBar = {
             Column(Modifier.background(c.ground).navigationBarsPadding()) {
                 if (tab == HomeTab.TODAY || tab == HomeTab.UPCOMING) {
-                    PrimaryButton("Hatırlatma ekle", onClick = actions.add, icon = KairosIcons.Plus, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                    PrimaryButton(
+                        "Hatırlatma ekle", onClick = actions.add, icon = KairosIcons.Plus,
+                        modifier = Modifier.align(Alignment.End)
+                            .padding(horizontal = 20.dp, vertical = 10.dp)
+                            .widthIn(max = 228.dp),
+                    )
                 }
                 BottomNav(tab, onTab)
             }

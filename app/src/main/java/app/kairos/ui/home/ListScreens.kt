@@ -49,8 +49,7 @@ fun UpcomingScreen(
             item("empty") {
                 EmptyNote(
                     "Önümüzdeki günler için hatırlatma yok.",
-                    "Hatırlatma eklerken gün olarak Yarın ya da başka bir tarih seçebilirsiniz.",
-                    Modifier.padding(horizontal = 20.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
         }
@@ -62,7 +61,7 @@ fun UpcomingScreen(
                 }
             }
             item("e-${section.title}") {
-                Hairline(Modifier.padding(start = 90.dp, end = 20.dp))
+                Hairline(Modifier.padding(horizontal = 20.dp))
                 Spacer(Modifier.height(16.dp))
             }
         }
