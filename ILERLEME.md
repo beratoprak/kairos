@@ -19,6 +19,12 @@ Her adım bitince buraya eklenir. En yeni kayıt en üstte.
 
 ---
 
+## 2026-12-23 — Depolar (Claude) ✓
+
+- Android değişiklikleri ve belgeler `beratoprak/kairos` (herkese açık) deposuna gönderildi (7e5487e, 601194d). Belgelerde ortağın adı "ortak" yapıldı.
+- iPhone kodu proje sahibinin kararıyla **gizli** `beratoprak/kadran-ios` deposunda (956433d). Ana depoda `/ios/` git dışı. Ses modeli ve ONNX Runtime iki depoda da yok, betiklerle yeniden üretiliyor.
+- Sıradaki: Android sürümünün sıfırdan yeniden tasarımı (önce Google ve Samsung uygulamaları üzerine araştırma, sonra tasarım sistemi ve taslaklar; onaysız koda geçilmez).
+
 ## 2026-12-22 — Gerçek iPhone kabul testleri (proje sahibi) ✓
 
 iPhone 13, iOS 27.2.1, Debug sürüm, yerleşik ses. Kilit ekranından:
