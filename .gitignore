@@ -26,3 +26,6 @@ captures/
 
 # Xcode kullanıcıya özel dosyalar
 xcuserdata/
+
+# iPhone sürümü (Kadran) ayrı ve gizli bir depoda: github.com/beratoprak/kadran-ios
+/ios/

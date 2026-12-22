@@ -50,7 +50,8 @@ ilerleme `ILERLEME.md` dosyalarındadır.
 
 ## iPhone (App Store)
 
-Eskiz Studio adına ücretsiz iOS sürümü: `ios/Kairos.xcodeproj` (SwiftUI, iOS 17+). Sesli hatırlatma, zaman çizgisi, saat cetveli, tekrar, bildirimden tamamla/ertele. Veri toplamaz, internete bağlanmaz. Yayın rehberi: [APP_STORE.md](APP_STORE.md) · Tasarım: [ios/TASARIM.md](ios/TASARIM.md) · Gizlilik ve destek sayfaları: `docs/`.
+Eskiz Studio'nun iPhone sürümü **Kadran**, ayrı ve gizli bir depoda geliştirilir; bu depoda iOS kodu yoktur.
+Yayın rehberi: [APP_STORE.md](APP_STORE.md) · Gizlilik ve destek sayfaları: `docs/`.
 
 ## Lisans
 
