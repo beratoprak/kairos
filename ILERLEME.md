@@ -4,7 +4,8 @@ Her adım bitince buraya eklenir. En yeni kayıt en üstte.
 
 ## Şu anki durum
 - **Durum:** Sürüm 1 planındaki 10 adımın kodu tamamlandı. **Gerçek cihazda henüz hiç çalıştırılmadı.**
-- **Sıradaki:** gerçek cihaz/emülatör testi; ardından PLAN.md'deki "Sürüm 1 için kalan küçük işler"
+- **Sıradaki (iPhone, Kadran):** proje sahibi kendi iPhone'unda test edecek (`APP_STORE.md` §A). Yayın şirket kurulduktan sonra (`APP_STORE.md` §B).
+- **Sıradaki (Android):** gerçek cihaz testi; PLAN.md'deki "Sürüm 1 için kalan küçük işler"
 - **Kurulabilir APK:** `dist/Kairos-0.1.2.apk` (imzalı release, sürüm kodu 3). Yayında: https://github.com/beratoprak/kairos/releases/tag/v0.1.2 — 0.1.2 kurulu telefonlar sonraki sürümleri uygulama içinden alır
 - **Depo:** https://github.com/beratoprak/kairos (herkese açık, GPL-3.0). Yayın adımları KURALLAR §4.4'te Yeniden üretmek: `./gradlew assembleRelease` → `~/.kairos-build/app/outputs/apk/release/app-release.apk`
 - **İmza anahtarı:** `~/.kairos-keys/` (anahtar + şifre dosyası, sadece kullanıcı okuyabilir). **Yedeklenmeli**; kaybolursa uygulama güncellenemez
@@ -17,6 +18,175 @@ Her adım bitince buraya eklenir. En yeni kayıt en üstte.
 - **Cihaz:** Emülatör ve bağlı telefon yok. Henüz gerçek cihazda çalıştırılmadı.
 
 ---
+
+## 2026-12-22 — Gerçek iPhone kabul testleri (proje sahibi) ✓
+
+iPhone 13, iOS 27.2.1, Debug sürüm, yerleşik ses. Kilit ekranından:
+- ✓ Bildirimden "Tamamlandı" (uygulama açılmadan, Biten'e geçti)
+- ✓ Bildirimden "15 dk ertele" (saat kaydı, sesli tekrar geldi)
+- ✓ "Her gün" tekrarı (tamamlanınca yarına geçti, Biten'de kopya)
+- ✓ Uzun başlık (sonuna kadar okundu; "14:30" ve "Dr." doğru okundu)
+- ✓ Simgenin açık, koyu ve renkli hâlleri
+- ✓ Telefonu yeniden başlattıktan sonra sesli bildirim (Test 5). İlk denemede bildirim geldi ama ses yoktu: ses dosyaları "ilk kilit açılışına kadar korumalı" kaydediliyordu. Ses dosyaları ve klasörü `FileProtectionType.none` yapıldı (başlık zaten kilit ekranında görünüyor; Reminders.json korumalı kalır), ses sürümü `h3`. Tekrar test geçti.
+- Arayüz testleri gece 23:00 sonrası başarısız oluyordu (yeni hatırlatma kural gereği yarına düşüyor). Testlerin saati DEBUG sahte saatle 10:00'a sabitlendi. iOS 27.3 ve 18.6'da 16 birim + 9 arayüz testi geçti.
+- ⏳ Koyu görünüm ve en büyük yazı (Test 7, isteğe bağlı) — bekliyor
+
+## 2026-12-22 — Bildirim sesi hoparlöre göre işlendi, deneme bildirimi (Claude) ✓
+
+- **Sorun:** "Sesi dinle" iyi geliyordu ama bildirimde ses çok kötüydü. Telefondan çekilen dosyada enerjinin %52'si 300 Hz altındaydı, 1–4 kHz payı %9'du, örneklerin %3,6'sı tam ölçekteydi (tanh 3 ile aşırı sıkıştırma). Zil düzeyi yüksekken küçük hoparlörde boğuk ve cızırtılı çıkıyordu.
+- **Düzeltme (`SpeakerVoice`):** 260 Hz 4. derece yüksek geçiren + 2,8 kHz'de +6 dB + ileriye bakan sıkıştırıcı (−26 dB, 4:1) + yumuşak sınırlayıcı, −1 dBFS. Telefonda üretilen deneme sesi: bas %13,5, kırpma %0. Ses dosyası adına sürüm eki (`-h2`) eklendi; eski hatırlatma sesleri kendiliğinden yeniden üretilir.
+- **Deneme bildirimi:** Ayarlar > "Deneme bildirimi gönder": 10 sn sonra gerçek bildirim (aynı ses, aynı çalma yolu), geri sayım gösterir.
+- **Doğrulama:** iOS 27.3 simülatöründe 16 birim + 9 arayüz testi geçti. iOS 27.3 ve 18.6'da ses motoru testi geçti. Proje sahibi telefonda deneme bildirimini dinledi: "çok iyi ses".
+
+## 2026-12-22 — iPhone telefon testi, ses sorunları, yerleşik Türkçe ses (Claude) ✓
+
+- **Telefon testi (iPhone 13, iOS 27.2.1):** Kurulum adımları tamam. Kişisel ekip FSNXBCM6C5 Debug'a da yazıldı, yalnız dik ekran ayarlandı. Bildirim zamanında geliyor. Sessizlik sebebi iPhone'un "Zil Sesi ve Uyarılar" düzeyiydi. "Sesi dinle" sessiz moda takılıyordu → `.playback` oturumu ile düzeltildi.
+- **Ses düzeyi:** Bildirim sesi tepe normalize + tanh sınırlayıcıdan geçiyor (gerçek örnekte RMS -18,5 → -7,7 dBFS).
+- **Yerleşik ses:** Proje sahibi robotik sistem sesini reddetti ve örnekleri dinleyip Enpe kadın 1 + Turbo + yüksek sesi seçti. `ios/Kairos/VoiceEngine/` altında `KadranVoice.swift` (Türkçe düzeltici, akış eşleme, Accelerate ile iSTFT, sabit tohum) ve `OrtBridge.c/.h` (ONNX Runtime C API). Lisans ekranı `LicensesView`. Gizlilik metni güncellendi.
+- **ONNX Runtime:** v1.32 telemetriyi varsayılan açık getiriyor; ilk derleme durduruldu, `--no_telemetry` ile yeniden derlendi. CMake önbelleğinde OFF, ikili dosyada telemetri adresi ve ağ API'si yok (strings/nm ile kontrol edildi). Statik çatı yaklaşık 37 MB (cihaz).
+- **Doğrulama:** Gerçek iPhone'da birim testi: 2,75 sn ses 0,56 sn'de üretildi. Metin düzeltici testi geçti. Proje sahibi telefonda dinledi: "ses güzel". Uygulama boyutu (Debug) 116 MB.
+
+## 2026-12-22 — Ad Kadran, yeni simge, şirket sonrası yayın planı (Claude) ✓
+
+- Ad Kadran oldu (görünen ad, paket kimliği `studio.eskiz.kadran`, bildirim başlığı, gizlilik metni, mağaza metinleri, yerel web sayfaları). iOS 27'de 25 test geçti.
+- Marka çalışması Figma'da (https://www.figma.com/design/gZGdzvaTeap1VK15ITtfiR): felsefe "Tam vaktinde", üç yön (Cetvel, Kadran, Söz), açık/koyu/tonlu hâller, 58 px'e kadar boyut testi. Pano yazısı Inter, çünkü SF Pro için Figma'da Apple lisansı onaylanmamış.
+- Proje sahibi **Yön C — Söz, tonlu hâli** seçti. `AppIcon` (açık, koyu, renklendirilmiş) geometriden üretildi (1024, saydamlık yok). Yayın derlemesi başarılı.
+- `APP_STORE.md` başına §A (telefonda test adımları ve listesi) ve §B (şirket kurulunca: şirket ve marka, Apple hesabı, kimlik bilgileri, Connect ve yükleme, yayın sonrası) eklendi.
+- Web sayfalarındaki "Kadran" adı herkese açık siteye **gönderilmedi**: marka sorgusu bekleniyor.
+
+**Sıradaki:** proje sahibi kendi iPhone'unda §A testlerini yapacak.
+
+## 2026-12-22 — Gizlilik sayfası yayında, yayın kararları (Claude) ✓
+
+- Güncel gizlilik politikası (KVKK e-posta bölümü, Apple'ın işlediği veriler) `beratoprak/kairos-destek` deposuna gönderildi (02eb225). Canlı sayfada doğrulandı.
+- Proje sahibinin kararları KURALLAR'a işlendi: ad değişecek, şirket kurulmadan yayın yok, Eskiz kurumsal hesabı önerildi.
+- Sıradaki: proje sahibi kendi iPhone'unda test edecek (adımlar sohbette verildi, kabul listesi `APP_STORE.md` §8). Yeni ad seçilince ad ve metinler güncellenecek.
+
+## 2026-12-22 — Cam kararı, yayın düzeni, test sağlamlaştırma (Claude) ✓
+
+- Proje sahibi simülatör önizlemesine ve karşılaştırma görüntüsüne (`ios/appstore/cam-karsilastirma.png`) bakarak sistem düğmelerindeki cam görünümünü kabul etti → KURALLAR değişiklik geçmişi.
+- Yayın düzeni (bireysel hesap, proje sahibi "Developer" rolünde, imza ve TestFlight hesap sahibinde) KURALLAR'a işlendi. Debug paket kimliği `studio.eskiz.kairos.dev` oldu, Release `studio.eskiz.kairos` olarak kaldı (doğrulandı).
+- Aralıklı başarısız olan iki test sağlamlaştırıldı: "Tümünü sil" onayı yeniden deneniyor, izin penceresi 5 sn bekleniyor.
+- **iOS 27.3 ve iOS 18.6 (sıfır kurulum): 16 birim + 9 arayüz testi geçti.**
+- **Açık (proje sahibinde):** veri sorumlusu ve telif kimin adına (Eskiz Studio şirket değil: telif satırı, "Yayıncı" ve gizlilik metni gerçek kişi adıyla güncellenecek), uygulama adı (marka riski), arkadaşın GitHub'a eklenmesi.
+
+## 2026-12-22 — iOS 27 testleri, iOS 27'ye özel hata düzeltmesi, marka sorgusu (Claude) ✓
+
+- iOS 27.3 simülatörü indi. İlk çalıştırmada 9 arayüz testinden 5'i başarısız oldu.
+- **Gerçek hata (düzeltildi):** iOS 26 ve sonrasında klavyedeki "Bitti" çubuğu içeriğin üstünde yüzüyor ve "Ekle"/"Kaydet" düğmesinin alt yarısını kapatıyordu. Klavye açıkken düğmeye basınca hatırlatma kaydedilmiyordu. `ReminderEditor.keyboardBarClearance`: klavye açıkken düğme çubuğun üstüne alınıyor (sadece iOS 26+). Görünüm değişmedi.
+- Test uyumu: iOS 26+ onay menüsünde "Vazgeç" düğmesi yok (dışarı dokunarak kapanıyor), "Tümünü sil" onayı iki kez listeleniyor → `dismissDialog`, `firstMatch`.
+- Sonuç: **iOS 27.3 (iPhone 18 Pro Max) ve iOS 18.6 (iPhone 16 Pro Max): 16 birim + 9 arayüz testi geçti**, erişilebilirlik denetimi temiz.
+- **Cam efekti:** Xcode 27 / iOS 27 SDK ile `UIDesignRequiresCompatibility` artık dikkate alınmıyor. Sistem düğmeleri (editörde "Vazgeç", Ayarlar'da "Bitti", klavyedeki "Bitti") ve klavye cam görünümde. KURALLAR §2.1 ile çelişiyor → proje sahibine soruldu, karar bekleniyor.
+- Mağaza görüntüleri iOS 27.3'te yeniden çekildi (1320×2868, 09:41, tam pil): `ios/appstore/ekran-6.9/`.
+- TÜRKPATENT sorgusu (`~/Downloads/turkpatent-trademark-20261222-0519.xlsx`, 56 kayıt): sınıf 9'da 2020/69792 "kairos" (Hirschmann, tescilli), sınıf 42'de 2007/12159 "kairos" (Kalite Sistem Danışmanlık, tescilli). Ad değişikliği önerildi, karar proje sahibinde. Ayrıntı `APP_STORE.md` §6a.
+
+## 2026-12-22 — Apple ve Türk hukuku uyum denetimi, mağaza metinleri (Claude) ✓
+
+- Apple yönergeleri (son güncelleme 16 Ekim 2026) tarandı: 4.3(b) (hatırlatıcı/zamanlayıcı kalabalık kategori), 2.3.1(a) (inceleme notunda özellikler), 2.5.19 (gizli özellik yok; DEBUG kodu Release'te yok), 2.3.7, yeni yaş derecelendirmesi soruları.
+- "KAIROS" adı App Store'da alınmış ("KAIROS - Focus & App Blocker"). Önerilen ad: "KAIROS: Sesli Hatırlatıcı". Yedekler `ios/appstore/METADATA.md`'de.
+- `ios/appstore/METADATA.md`: ad, alt başlık, anahtar kelimeler, tanıtım metni, açıklama, İngilizce inceleme notu, yaş derecelendirmesi, App Privacy ve erişilebilirlik cevapları. Uzunluklar ölçüldü.
+- Gizlilik politikası (uygulama içi `PrivacyView` + `docs/gizlilik.html`): eski "hiç veri işlemeyiz" ifadesi destek e-postası nedeniyle KVKK md. 10'a aykırıydı. E-posta bölümü (amaç, hukuki sebep 5/2-c ve f, 1 yıl saklama, md. 11 hakları, 30 gün yanıt) ve Apple'ın işlediği veriler bölümü eklendi. Tasarım değişmedi. **kairos-destek deposuna henüz gönderilmedi**: veri sorumlusu kimliği netleşince gönderilecek.
+- `APP_STORE.md` §6a: Türk hukuku risk tablosu (SMK marka, KVKK, 5651 tanıtıcı bilgi, reklam, FSEK, Apple 5.2.1 hesap/fikri mülkiyet).
+- Testler: gizlilik ekranı ve erişilebilirlik denetimi testleri geçti (iOS 18.6).
+
+**Proje sahibine sorulanlar:** Eskiz Studio'nun hukuki durumu, developer hesabının türü, e-posta sağlayıcısı, TÜRKPATENT marka sorgusu.
+
+## 2026-12-22 — Xcode 27 ile test ve App Store ekran görüntüleri (Claude) ✓
+
+- Mac güncellendi: macOS 27.3.1, Xcode 27.3. Apple'ın "Xcode 26+" şartı karşılanıyor. iOS 27 simülatörü indiriliyor (henüz bitmedi).
+- Xcode 27 ile iOS 18.6 simülatöründe 16 birim + 9 arayüz testi geçti. Imzasız Release derlemesi başarılı.
+- Mağaza görüntüleri için yalnızca DEBUG'da bulunan kod: `Clock` (sahte saat, `-KairosDemoClock 09:41`), `ReminderData.demo` (örnek gün, `-KairosDemoData 1`, sadece arayüz testi klasöründe), demo modunda başlık alanında yazım denetimi kapalı. Arayüzdeki "şimdi" okumaları `Clock.now` üzerinden geçiyor; yayın sürümünde bu her zaman gerçek saat. Release ikili dosyasında demo metinleri olmadığı doğrulandı.
+- `StoreScreenshots` testi (`ReminderFlowTests.swift` sonunda) yalnızca `TEST_RUNNER_KAIROS_STORE_SHOTS=<klasör>` verilince çalışır, yoksa atlanır.
+- 6,9 inç (1320×2868) görüntüler: `ios/appstore/ekran-6.9/` (Bugün, Yeni hatırlatma, Yakında, Bugün koyu, Ayarlar, Biten). Durum çubuğu 09:41, tam şarj.
+- Developer hesabında proje sahibinin rolü "Customer Support"; yükleme için Admin ya da App Manager + sertifika erişimi gerekiyor (hesap sahibi düzeltecek).
+
+**Açık:** iOS 27 simülatöründe yeniden test ve cam görünümü kontrolü, görüntülerin iOS 27'de yeniden çekilmesi, fiziksel iPhone testi, App Store Connect kaydı.
+
+## 2026-12-22 — Gizlilik ve destek sayfaları yayında (Claude) ✓
+
+- Destek e-postası (proje sahibi): eskiz@eskizstudio.com.tr — sayfalara, uygulama içi gizlilik metnine ve Ayarlar > Hakkında > Destek'e eklendi; gizlilik ekranında "Web’de aç" bağlantısı.
+- Herkese açık ayrı depo `beratoprak/kairos-destek` (yalnızca sayfalar, uygulama kodu yok) + GitHub Pages: https://beratoprak.github.io/kairos-destek/gizlilik.html · /destek.html · / — üçü de 200 döndü, mailto bağlantısı doğrulandı.
+- Xcode: App Store'daki sürüm 27.3, macOS 26.6 istiyor; bu Mac 26.5.2. macOS Tahoe 26.7.5 güncellemesi mevcut (yeniden başlatma gerekir) — proje sahibi yapacak; sonrasında `mas upgrade 497799835` ile Xcode güncellenir (`mas` kuruldu).
+- Testler: 16 birim + 9 arayüz geçti.
+
+## 2026-12-22 — iPhone işleyiş ve yasal hazırlık (Claude) ✓
+
+**Yapılanlar**
+- Sesli okuma varsayılan açık; Ayarlar'da konuşan ses (ad + kalite) ve daha doğal ses indirme yolu.
+- Bildirimde başlık + "Saat HH:mm" (Ayarlar'dan gizlenebilir); "Tamamlandı" / "15 dk ertele" düğmeleri uygulama açılmadan çalışır (`AppDelegate`, `ReminderStore.handle`).
+- Tekrar: Her gün / Hafta içi / Her hafta / Her ay. Tekrarlayan hatırlatma tamamlanınca geçmişe kopya yazılır, kendisi sonraki tekrara kayar; geri alınabilir.
+- Ayarlar: bildirimde başlık, tüm hatırlatmaları sil, uygulama içi tam gizlilik politikası (KVKK dahil). Sheet çubukları düz renk (cam yok).
+- Veri: eski dosyalar yeni alanlar olmadan da açılır; 500 karakter sınırı; hatırlatmalar cihaz yedeğine dahil.
+- Yasal: `ITSAppUsesNonExemptEncryption = NO`, telif satırı, `PrivacyInfo.xcprivacy` (izleme yok, veri yok, UserDefaults CA92.1). `docs/` altında gizlilik, destek, tanıtım sayfaları (TR + EN). `APP_STORE.md` baştan yazıldı: Connect cevapları, Türkiye mevzuatı, red riskleri, inceleme notu.
+- Apple şartı doğrulandı: 28 Nisan 2026'dan beri yükleme için Xcode 26 + iOS 26 SDK gerekli; bu Mac'te Xcode 16.4.
+
+**Doğrulama:** 16 birim + 9 arayüz testi geçti (bildirim içeriği, düğmeler, tekrar hesapları, eski dosya uyumu, toplu silme, geri alma, saat önerisi, varsayılan sesli okuma, tekrar + silme akışı, erişilebilirlik denetimi). İmzasız Release derlemesi alındı; Info.plist ve gizlilik bildirimi pakette doğrulandı.
+
+**Açık:** Xcode 26 güncellemesi, imzalama takımı, `docs/` sayfalarının yayımlanması (GitHub Pages önerisi), fiziksel iPhone testi, App Store Connect kaydı.
+
+## 2026-12-22 — iPhone tasarımı, üçüncü tur (Claude) ✓
+
+**Geri bildirim:** ikinci tur Apple uygulamalarının kopyası gibiydi; istenen Apple kalitesinde ama özgün bir arayüz. Ürün hedefi: ücretsiz, reklamsız, sadece App Store'da yayında olsun.
+
+**Yapılanlar:** Braun çizgisinde yeni kimlik (sinyal sarısı), zaman çizgisi listesi, Sıradaki kartı, kendi Bugün/Yakında/Biten seçicisi, alt siyah "Yeni hatırlatma" düğmesi, kart tabanlı editör, sayfa olarak açılan Ayarlar. `Design.swift`, `ReminderHome.swift`, `ReminderEditor.swift`, `TimeRuler.swift` yeniden yazıldı; testler yeni gezinmeye uyarlandı. Ayrıntı `ios/TASARIM.md`.
+
+**Doğrulama:** 8 arayüz + 3 birim testi geçti, erişilebilirlik denetimi temiz; açık/koyu/en büyük yazı görüntüleri `ios/ekran/`.
+
+**Açık:** fiziksel iPhone testi. Sıradaki: işleyiş, sonra yasal uyum.
+
+## 2026-12-21 — iPhone tasarımı, ikinci tur (Claude) ✓
+
+**Geri bildirim:** siyah-beyaz tasarım bayat ve soluk; Apple estetiği, canlı gerçek renkler, hizalı düğme ve yazılar, ekranı dolduran düzen.
+
+**Yapılanlar**
+- Gezinme sekme çubuğundan Hatırlatıcılar düzenine geçti: ana ekranda 2×2 özet kartı + Gecikmiş/Bugün listeleri; kartlar Tümü, Gecikmiş, Yakında, Tamamlanan listelerini açar; Ayarlar sağ üstte; "+ Yeni Hatırlatma" sol altta.
+- Renkler iOS sistem renkleri (ayrıntı `ios/TASARIM.md`). Yazıda kullanılan mavi ve gri, kontrast için Apple'ın koyu tonları.
+- Editör gruplu forma taşındı (renkli simgeli bölümler, eşit genişlikte düğmeler, takvim görünümü). Ayarlar renkli simgeli satırlar.
+- Hizalar ekran görüntüsü üzerinden ölçülüp düzeltildi: tarih, kartlar, başlıklar aynı kenarda; ayırıcı çizgiler metinle başlıyor.
+
+**Doğrulama:** 8 arayüz + 3 birim testi geçti, erişilebilirlik denetimi temiz. Ekran görüntüleri `ios/ekran/`.
+
+**Açık:** fiziksel iPhone testi. Sıradaki: işleyiş, sonra yasal uyum.
+
+## 2026-12-21 — iPhone tasarımı yeniden yapıldı (Claude) ✓
+
+**Kararlar (proje sahibi):** "gerçek renkler" — tüm özel renkler kaldırıldı, iOS sistem renkleri; SF Pro + New York; saat cetveli; önce iPhone.
+
+**Yapılanlar**
+- `ios/Kairos/Design.swift` (yeni): sistem renkleri, yazı, New York büyük başlıklar, ortak düğme stilleri. Özel renk dosyaları (Canvas, Paper, Ink, MutedInk, Rule, Overdue) silindi; AccentColor siyah/beyaz.
+- `ios/Kairos/TimeRuler.swift` (yeni): saat cetveli — kaydırma, süzülme, 5 dk'ya oturma, çeyrekte titreşim, VoiceOver.
+- `ios/Kairos/ReminderEditor.swift` (yeni): §2.8b düzeni, Sabah/Öğle/Akşam/Gece, Bugün/Yarın/takvim, son seçilen saat önerisi (`TimeSuggestion`, §1.7), düzenlemede Sil.
+- `ios/Kairos/ReminderHome.swift`: listeler, satır, kaydırma ve basılı tutma menüleri, tamamlama animasyonu, Geri al şeridi, boş durumlar, Ayarlar.
+- `ReminderStore.swift`: son seçilen saat, ertele, geri al.
+- Arayüz testleri yeni tasarıma göre yeniden yazıldı; ekran görüntüleri `ios/ekran/`.
+
+**Doğrulama:** Xcode 16.4, iPhone 16 Pro simülatörü (iOS 18.6): 8 arayüz + 3 birim testi geçti; Apple erişilebilirlik denetimi (kontrast dahil) temiz. Açık, koyu ve en büyük yazı boyutunun görüntüleri incelendi.
+
+**Açık:** fiziksel iPhone testi yok. Sıradaki: işleyiş (sesli okuma varsayılan açık, bildirim akışı, ayarlar) ve yasal uyum (Apple + Türkiye).
+
+## 2026-12-21 — iPhone görsel kimliği ve işleyiş testleri
+
+- [iOS tasarım kararları](ios/TASARIM.md) kaydedildi. New York bölüm başlıkları, SF Pro görev ve kontrol metinleri, açık sis grisi ve koyu grafit zeminler, çelik mavisi eylem rengi. Açık ve koyu paletin proje metin renklerinde en düşük ölçülen kontrast 6,30:1.
+- Görev listesi düz satırlara, editör görev metni ve yerleşik gün/saat seçicilerine geçti. Görünür görev seçenekleri menüsü, yerleşik silme onayı ve Bugün/Yarın kısayolları eklendi. Büyük yazıda görev kontrolleri ayrı sırada ve metin tam genişlikte.
+- iPhone 16 Pro (iOS 18.6) simülatöründe 6 arayüz ve 3 bildirim testi geçti. Bugün, editör ve Ayarlar erişilebilirlik taramasından geçti. Açık, koyu ve en büyük yazı boyutundaki ekran görüntüleri incelendi. Gönderim öncesi fiziksel cihazda VoiceOver odak sırası, kilit ekranı, sessiz/Odak ve Türkçe ses davranışı bekliyor.
+- İmzasız iPhone Release derlemesi ve derleme paketindeki gizlilik manifesti doğrulandı.
+
+## 2026-12-21 — Eskiz Studio için ilk iPhone derlemesi
+
+- `ios/Kairos.xcodeproj` altında bağımsız SwiftUI uygulaması. Bugün, Yakında, Tamamlanan ve Ayarlar sekmeleri, görev ekleme/düzenleme, tamamla/geri aç, sil ve 10 dakika erteleme çalışıyor.
+- Görevler uygulamanın yerel dosyasında saklanıyor. Bildirim gövdesinde görev başlığı yer almıyor. Kullanıcı açarsa cihazdaki Türkçe sesle kısa CAF oluşturuluyor ve yerel bildirime bağlanıyor. Ses üretilemezse standart bildirim korunuyor. Ses dosyaları ve görev verisi otomatik yedek dışında.
+- Xcode 16.4 ile iPhone hedefinin imzasız Release derlemesi başarılı. iPhone 16 Pro (iOS 18.6) simülatöründe XCUITest geçti. Yeni görev kaydedildi, tamamlandı, tekrar açıldı ve yeniden başlatma sonrası görüldü. Gizlilik manifesti doğrulandı ve Bugün ekranı görsel olarak incelendi.
+- Fiziksel iPhone'da ses doğallığı, kilit/sessiz/Odak davranışı ve nihai bildirim zamanı test edilmeli. AlarmKit, Android özelliklerinin iOS eşdeğerleri, mağaza için Xcode/SDK güncellemesi ve Eskiz Studio hesabının imzalama ayarları bu geliştirme derlemesinin sonrasında.
+- Geçici paket kimliği `studio.eskiz.kairos`. Apple hesabında kayıt, imza veya TestFlight gönderimi yapılmadı.
+
+## 2026-12-21 — Arayüz revizyonu, sesli görevler ve Eskiz Studio App Store hazırlığı
+
+- Bugün ve Yakında ekranlarında tamamlama, başlık ve saatin sırası düzenlendi. Ekleme düğmesi sağa hizalandı. Kaydet düğmesi editörde kaydırılan alanın dışında. Kaydırma eylemleri ekran okuyucudan da çağrılabilir.
+- Görev başlığını okuma seçeneği Ayarlar > Sesli hatırlatmalar bölümüne eklendi. Varsayılan kapalı. Cihazdaki Türkçe ses seçiliyor ve sessiz saatlere uyuluyor. Aynı anda gelen ses talepleri sıraya alınıyor. Özet okunurken görev içeriği kullanılmıyor.
+- Kilit ekranı için görev bildirimleri özel olarak işaretlendi. Sistem yedekleri ve aktarım kurallarında veritabanı ile uygulama dosyaları dışarıda bırakıldı. JSON içe aktarma 16 MB ile sınırlandı ve ayarlar veri değiştirilmeden önce ayrıştırılıyor. Görev içeriğini sesli okuma iznini yedek dosyası açamaz. APK önbelleğinde sabit dosya adı kullanılıyor.
+- 145 otomatik test başarılı. Compose akışında yarına görev ekleme, tamamlama ve geri açma doğrulandı. 320 dp ve 2× yazı boyutu, ses seçimi, sessiz telefon ve yedek regresyonları geçti. Android Lint hata vermedi, 16 uyarı raporladı. Debug APK üretildi ve paket manifesti kontrol edildi.
+- Gerçek telefon bağlı değildi. Türkçe sesin doğallığı, üreticilere özel arka plan davranışı ve uzun görev başlıkları fiziksel cihazda doğrulanacak. Android'de üreticiye özgü açılış yayınlarını alan dışa açık alıcı ayrıca cihaz uyumluluğu ile birlikte gözden geçirilecek.
+- Ücretsiz iOS dağıtımı için [App Store yayın hazırlığı](APP_STORE.md) hazırlandı. Bu depoda iOS derlemesi yok. Kurulu Xcode 16.4, App Store gönderimi için gereken sürümün altında. Hesap türü ve Eskiz Studio'nun App Store Connect'teki adı henüz doğrulanmadı.
 
 ## 2026-11-19 — 0.1.2: Ses, doğal konuşma, uygulama içi güncelleme ✓
 **Test sonucu (0.1.1):** Samsung'da hatırlatma zamanında ve sesli geldi ✓. Xiaomi'de gelmedi (uygulama açılınca geldi) → Xiaomi kısıtı; Xiaomi adımlarının uygulanıp uygulanmadığı bilinmiyor.

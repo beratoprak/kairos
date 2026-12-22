@@ -15,3 +15,14 @@ captures/
 
 # Kullanıcıya verilen APK dosyaları
 /dist/
+
+# iPhone yerleşik ses modeli ve derlenmiş ONNX Runtime (büyük ikili dosyalar).
+# Yeniden üretmek: ios/scripts/kadran-ses-indir.sh ve ios/scripts/onnxruntime-derle.sh
+/ios/Kairos/EnpeTTS/*.onnx
+/ios/Vendor/
+
+# Ses karşılaştırma örnekleri (üçüncü taraf ve sistem sesi kayıtları; yalnızca yerel dinleme için)
+/ios/appstore/ses-ornekleri/
+
+# Xcode kullanıcıya özel dosyalar
+xcuserdata/
